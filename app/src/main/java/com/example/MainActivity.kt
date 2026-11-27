@@ -215,7 +215,7 @@ private fun AuthenticatedNavRoot(
                             onBack = { navController.popBackStack() },
                             onCompleted = {
                                 navController.navigate(TelehostRoute.BotDetails(args.botId)) {
-                                    popUpTo(TelehostRoute.DependencyConfig::class) { inclusive = true }
+                                    popUpTo<TelehostRoute.DependencyConfig> { inclusive = true }
                                 }
                             },
                         )
