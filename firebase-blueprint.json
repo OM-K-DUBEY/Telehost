@@ -1,0 +1,401 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated TELEHOST developer profile and subscription tier",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional Google account email"
+        },
+        "telegramHandle": {
+          "type": "string",
+          "description": "Optional Telegram @username"
+        },
+        "bio": {
+          "type": "string",
+          "description": "Optional developer bio"
+        },
+        "purpose": {
+          "type": "string",
+          "description": "Primary bot hosting purpose"
+        },
+        "planSlug": {
+          "type": "string",
+          "enum": ["free", "pro", "premium"],
+          "description": "Active TELEHOST subscription tier"
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account standing"
+        },
+        "profileCompleted": {
+          "type": "boolean",
+          "description": "Whether onboarding profile setup is complete"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "planSlug",
+        "accountStatus",
+        "profileCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BotRecord": {
+      "title": "BotRecord",
+      "description": "Telegram bot configuration, dependency manifest, script content, and runtime telemetry",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the bot owner"
+        },
+        "name": {
+          "type": "string",
+          "description": "Bot display name"
+        },
+        "runtime": {
+          "type": "string",
+          "enum": ["python", "javascript"],
+          "description": "Bot runtime language"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": ["local_android", "cloud_sync"],
+          "description": "Execution target mode"
+        },
+        "entryFile": {
+          "type": "string",
+          "description": "Entry point filename"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original uploaded filename"
+        },
+        "fileExtension": {
+          "type": "string",
+          "description": "Uploaded file extension (.py, .js, .zip)"
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Uploaded file byte size"
+        },
+        "sha256Checksum": {
+          "type": "string",
+          "description": "SHA-256 digest of uploaded package"
+        },
+        "scriptContent": {
+          "type": "string",
+          "description": "Optional script source content for direct local execution and inspection"
+        },
+        "dependencies": {
+          "type": "array",
+          "description": "Configured Python or JavaScript package dependencies"
+        },
+        "envVars": {
+          "type": "object",
+          "description": "Key-value environment configuration map"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["validated", "running", "stopped", "failed"],
+          "description": "Current runtime status"
+        },
+        "autoRestart": {
+          "type": "boolean",
+          "description": "Automatic restart toggle"
+        },
+        "monitoringPaused": {
+          "type": "boolean",
+          "description": "Whether telemetry monitoring is paused"
+        },
+        "cpuPercent": {
+          "type": "number",
+          "description": "Latest CPU utilization percentage"
+        },
+        "ramMb": {
+          "type": "number",
+          "description": "Latest RAM usage in MB"
+        },
+        "uptimeSeconds": {
+          "type": "integer",
+          "description": "Accumulated runtime uptime in seconds"
+        },
+        "restartCount": {
+          "type": "integer",
+          "description": "Number of restarts"
+        },
+        "version": {
+          "type": "integer",
+          "description": "Package version number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "runtime",
+        "executionMode",
+        "entryFile",
+        "fileName",
+        "fileExtension",
+        "fileSizeBytes",
+        "sha256Checksum",
+        "dependencies",
+        "envVars",
+        "status",
+        "autoRestart",
+        "monitoringPaused",
+        "cpuPercent",
+        "ramMb",
+        "uptimeSeconds",
+        "restartCount",
+        "version",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BotLogEntry": {
+      "title": "BotLogEntry",
+      "description": "Bot execution stdout/stderr/system log line",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "botId": {
+          "type": "string",
+          "description": "Associated BotRecord document ID"
+        },
+        "botName": {
+          "type": "string",
+          "description": "Display name of the bot"
+        },
+        "stream": {
+          "type": "string",
+          "enum": ["stdout", "stderr", "system"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "WARN", "ERROR"]
+        },
+        "message": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "botId",
+        "botName",
+        "stream",
+        "severity",
+        "message",
+        "createdAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-scoped hosting alert or status notification",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "unread": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "body",
+        "severity",
+        "unread",
+        "createdAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User feedback and support conversation header",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "userName": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "answered", "closed"]
+        },
+        "unreadByUser": {
+          "type": "boolean"
+        },
+        "unreadByAdmin": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "subject",
+        "status",
+        "unreadByUser",
+        "unreadByAdmin",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Message within a support conversation",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Denormalized ticket owner UID for rule-safe queries"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "body": {
+          "type": "string"
+        },
+        "attachmentName": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "senderRole",
+        "body",
+        "createdAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Platform announcement displayed on Developer Info",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "severity",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and subscription document"
+    },
+    "/users/{userId}/bots/{botId}": {
+      "schema": { "$ref": "#/entities/BotRecord" },
+      "description": "User-owned Telegram bots and runtime telemetry"
+    },
+    "/users/{userId}/bot_logs/{logId}": {
+      "schema": { "$ref": "#/entities/BotLogEntry" },
+      "description": "User-owned bot execution logs"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User-owned alerts and notifications"
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support conversations accessible by owner and verified admins"
+    },
+    "/support_tickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Messages belonging to a support conversation"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Read-only platform announcements for signed-in users"
+    }
+  }
+}

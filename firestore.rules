@@ -1,0 +1,373 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Global primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          'email' in request.auth.token &&
+          request.auth.token.email == 'p.dileepvashist3686@gmail.com'
+        )
+      );
+    }
+
+    // 2. Entity validation helpers
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('telegramHandle' in data) || (data.telegramHandle is string && data.telegramHandle.size() <= 64)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+             (!('purpose' in data) || (data.purpose is string && data.purpose.size() <= 120)) &&
+             data.planSlug in ['free', 'pro', 'premium'] &&
+             data.accountStatus in ['active', 'suspended'] &&
+             data.profileCompleted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBotRecord(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.runtime in ['python', 'javascript'] &&
+             data.executionMode in ['local_android', 'cloud_sync'] &&
+             data.entryFile is string && data.entryFile.size() >= 1 && data.entryFile.size() <= 120 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+             data.fileExtension is string && data.fileExtension.size() >= 1 && data.fileExtension.size() <= 16 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 10485760 &&
+             data.sha256Checksum is string && data.sha256Checksum.size() <= 128 &&
+             (!('scriptContent' in data) || (data.scriptContent is string && data.scriptContent.size() <= 200000)) &&
+             data.dependencies is list && data.dependencies.size() <= 50 &&
+             (data.dependencies.size() == 0 || data.dependencies[0] is string) &&
+             data.envVars is map && data.envVars.size() <= 30 &&
+             data.status in ['validated', 'running', 'stopped', 'failed'] &&
+             data.autoRestart is bool &&
+             data.monitoringPaused is bool &&
+             data.cpuPercent is number && data.cpuPercent >= 0 && data.cpuPercent <= 100 &&
+             data.ramMb is number && data.ramMb >= 0 && data.ramMb <= 16384 &&
+             data.uptimeSeconds is int && data.uptimeSeconds >= 0 &&
+             data.restartCount is int && data.restartCount >= 0 &&
+             data.version is int && data.version >= 1 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBotLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+             data.botName is string && data.botName.size() >= 1 && data.botName.size() <= 80 &&
+             data.stream in ['stdout', 'stderr', 'system'] &&
+             data.severity in ['INFO', 'WARN', 'ERROR'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.severity in ['info', 'warning', 'error'] &&
+             data.unread is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+             data.status in ['open', 'answered', 'closed'] &&
+             data.unreadByUser is bool &&
+             data.unreadByAdmin is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.senderRole in ['user', 'admin'] &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 150)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+             data.severity in ['info', 'warning', 'critical'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 3. Admins directory (read own status only, server/console managed)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    // 4. User Profiles & User-Scoped Subcollections
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().accountStatus == 'active' &&
+                       incoming().planSlug == 'free' &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'planSlug', 'accountStatus',
+                         'profileCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'telegramHandle', 'bio',
+                         'purpose', 'planSlug', 'accountStatus', 'profileCompleted',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isOwner(userId) &&
+                           incoming().accountStatus == existing().accountStatus &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'email', 'telegramHandle', 'bio', 'purpose',
+                             'planSlug', 'profileCompleted', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'accountStatus', 'planSlug', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      // Bots subcollection
+      match /bots/{botId} {
+        allow get: if isSignedIn() && isValidId(botId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(botId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'runtime', 'executionMode', 'entryFile',
+                           'fileName', 'fileExtension', 'fileSizeBytes', 'sha256Checksum',
+                           'dependencies', 'envVars', 'status', 'autoRestart', 'monitoringPaused',
+                           'cpuPercent', 'ramMb', 'uptimeSeconds', 'restartCount', 'version',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'runtime', 'executionMode', 'entryFile',
+                           'fileName', 'fileExtension', 'fileSizeBytes', 'sha256Checksum',
+                           'scriptContent', 'dependencies', 'envVars', 'status', 'autoRestart',
+                           'monitoringPaused', 'cpuPercent', 'ramMb', 'uptimeSeconds',
+                           'restartCount', 'version', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBotRecord(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(botId) &&
+                         isValidBotRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'name', 'executionMode', 'entryFile', 'fileName', 'fileExtension',
+                               'fileSizeBytes', 'sha256Checksum', 'scriptContent', 'dependencies',
+                               'envVars', 'status', 'autoRestart', 'monitoringPaused',
+                               'cpuPercent', 'ramMb', 'uptimeSeconds', 'restartCount',
+                               'version', 'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             isAdmin() &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(botId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Bot logs subcollection
+      match /bot_logs/{logId} {
+        allow get: if isSignedIn() && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(logId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'botId', 'botName', 'stream', 'severity', 'message', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'botId', 'botName', 'stream', 'severity', 'message', 'createdAt'
+                         ]) &&
+                         isValidBotLog(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(logId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Notifications subcollection
+      match /notifications/{notificationId} {
+        allow get: if isSignedIn() && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'body', 'severity', 'unread', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'body', 'severity', 'unread', 'createdAt'
+                         ]) &&
+                         isValidNotification(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['unread']);
+
+        allow delete: if isSignedIn() && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 5. Support Tickets & Messages
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(ticketId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'subject', 'status',
+                         'unreadByUser', 'unreadByAdmin', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'subject', 'status',
+                         'unreadByUser', 'unreadByAdmin', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSupportTicket(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(ticketId) &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status != 'closed' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'unreadByUser', 'unreadByAdmin', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'unreadByUser', 'unreadByAdmin', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'senderRole', 'body', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'senderRole', 'body', 'attachmentName', 'createdAt']) &&
+                         isValidSupportMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/support_tickets/$(ticketId)) &&
+                         (
+                           (
+                             incoming().senderRole == 'user' &&
+                             incoming().userId == request.auth.uid &&
+                             get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid
+                           ) ||
+                           (
+                             incoming().senderRole == 'admin' &&
+                             isAdmin() &&
+                             incoming().userId == get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId
+                           )
+                         );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 6. Platform Announcements (read for signed-in users, write for admin only)
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       incoming().keys().hasAll(['title', 'body', 'severity', 'createdAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'severity', 'createdAt']) &&
+                       isValidAnnouncement(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'severity']);
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+  }
+}

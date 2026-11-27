@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">TELEHOST</string>
+    <string name="tagline">Telegram Bot Cloud &amp; Runtime Console</string>
+    <string name="onboarding_disclosure_title">Cloud Sync &amp; Local Sandbox</string>
+    <string name="onboarding_disclosure_body">Sign in securely with Google to sync your bot configurations, dependency manifests, support tickets, and telemetry across devices via Firebase Cloud Firestore. Local JavaScript bots execute directly on-device inside a sandboxed Rhino engine.</string>
+    <string name="developer_name">Hackerwibes</string>
+    <string name="developer_telegram_url">https://t.me/Hackerwibes</string>
+    <string name="contact_on_telegram">Contact on Telegram</string>
+    <string name="fgs_channel_name">Bot Background Hosting</string>
+    <string name="fgs_channel_desc">Keeps local JavaScript bot runtime and live log monitor active</string>
+    <string name="error_firebase_hint">Unable to sync with Firebase. Check your connection and try again.</string>
+</resources>

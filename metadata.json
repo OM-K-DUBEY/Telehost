@@ -1,0 +1,6 @@
+{
+  "name": "TELEHOST",
+  "description": "Telegram Bot Hosting and Management Platform for Python and Node.js bots with real-time logs, monitoring, and admin governance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
