@@ -57,12 +57,54 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Restore optional google-services.json from secret
+      - name: Prepare google-services.json (secret or CI fallback for R.string.default_web_client_id)
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          elif [ ! -f app/google-services.json ]; then
+            cat << 'JSON' > app/google-services.json
+          {
+            "project_info": {
+              "project_number": "123456789012",
+              "project_id": "telehost-ci-placeholder",
+              "storage_bucket": "telehost-ci-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef012345",
+                  "android_client_info": {
+                    "package_name": "com.aistudio.telehost.k7m4xp"
+                  }
+                },
+                "oauth_client": [
+                  {
+                    "client_id": "123456789012-ciplaceholderclientid.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyCIPlaceholderKeyForCompilationOnly"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": [
+                      {
+                        "client_id": "123456789012-ciplaceholderclientid.apps.googleusercontent.com",
+                        "client_type": 3
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
           fi
 
       - name: Create .env from .env.example if missing
@@ -182,7 +224,7 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Decode Release Keystore & Optional google-services.json
+      - name: Decode Release Keystore & Prepare google-services.json
         if: steps.check_secrets.outputs.has_signing == 'true'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
