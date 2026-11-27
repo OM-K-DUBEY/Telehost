@@ -51,11 +51,12 @@ jobs:
           fi
 
       - name: Restore optional google-services.json from secret
-        if: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 != '' }}
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          fi
 
       - name: Create .env from .env.example if missing
         run: |
@@ -125,14 +126,12 @@ jobs:
 
       - name: Run firestore.test.js with Firestore Emulator
         run: |
-          firebase emulators:exec --only firestore "node --test firestore.test.js"
+          firebase emulators:exec --project demo-no-project --only firestore "node --test firestore.test.js"
 
   android-release:
     name: Build Signed Release APK & AAB
     needs: [ android-build-and-test, firestore-rules-test ]
-    if: |
-      (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') &&
-      secrets.RELEASE_KEYSTORE_BASE64 != ''
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -140,21 +139,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check signing secrets availability
+        id: check_secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            echo "RELEASE_KEYSTORE_BASE64 secret not configured; skipping release build."
+          fi
+
       - name: Set up JDK 21
+        if: steps.check_secrets.outputs.has_signing == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Android SDK
+        if: steps.check_secrets.outputs.has_signing == 'true'
         uses: android-actions/setup-android@v3
 
       - name: Set up Gradle 9.3.1
+        if: steps.check_secrets.outputs.has_signing == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
       - name: Decode Release Keystore & Optional google-services.json
+        if: steps.check_secrets.outputs.has_signing == 'true'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -165,12 +180,14 @@ jobs:
           fi
 
       - name: Create .env from .env.example if missing
+        if: steps.check_secrets.outputs.has_signing == 'true'
         run: |
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
 
       - name: Build Release APK & App Bundle
+        if: steps.check_secrets.outputs.has_signing == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -178,6 +195,7 @@ jobs:
         run: gradle assembleRelease bundleRelease --stacktrace
 
       - name: Upload Release Artifacts
+        if: steps.check_secrets.outputs.has_signing == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: telehost-release-artifacts
